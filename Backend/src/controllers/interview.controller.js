@@ -3,60 +3,45 @@ const { generateInterviewReport, generateResumePdf } = require("../services/ai.s
 const interviewReportModel = require("../models/interviewReport.model")
 
 
+
+
 /**
  * @description Controller to generate interview report based on user self description, resume and job description.
  */
 async function generateInterViewReportController(req, res) {
 
-    try {
-        const { selfDescription, jobDescription } = req.body
+    console.log("File received:", req.file);
+    console.log("File name:", req.file?.originalname);
+    console.log("MIME type:", req.file?.mimetype);
+    console.log("Buffer exists:", !!req.file?.buffer);
+    console.log("Buffer size:", req.file?.buffer?.length);
+    console.log("PDF header:", req.file?.buffer?.subarray(0, 8).toString());
 
-        // Check whether a resume was uploaded
-        if (!req.file) {
-            return res.status(400).json({
-                message: "Please upload your resume."
-            })
-        }
+    const resumeContent = await (new pdfParse.PDFParse(Uint8Array.from(req.file.buffer))).getText()
+    const { selfDescription, jobDescription } = req.body
 
-        // Extract text from uploaded PDF
-        const resumeContent = await (
-            new pdfParse.PDFParse(
-                Uint8Array.from(req.file.buffer)
-            )
-        ).getText()
+    const interViewReportByAi = await generateInterviewReport({
+        resume: resumeContent.text,
+        selfDescription,
+        jobDescription
+    })
 
-            console.log("EXTRACTED RESUME TEXT:");
-            console.log(resumeContent.text);
+    console.log("AI generated report:", interViewReportByAi);
+console.log("AI generated title:", interViewReportByAi?.title);
 
-            console.log("RESUME TEXT LENGTH:", resumeContent.text?.length);
+    const interviewReport = await interviewReportModel.create({
+        user: req.user.id,
+        resume: resumeContent.text,
+        selfDescription,
+        jobDescription,
+        ...interViewReportByAi
+    })
 
-        const interViewReportByAi = await generateInterviewReport({
-            resume: resumeContent.text,
-            selfDescription,
-            jobDescription
-        })
+    res.status(201).json({
+        message: "Interview report generated successfully.",
+        interviewReport
+    })
 
-        const interviewReport = await interviewReportModel.create({
-            user: req.user.id,
-            resume: resumeContent.text,
-            selfDescription,
-            jobDescription,
-            ...interViewReportByAi
-        })
-
-        return res.status(201).json({
-            message: "Interview report generated successfully.",
-            interviewReport
-        })
-
-    } catch (error) {
-        console.error("Generate Interview Report Error:", error)
-
-        return res.status(500).json({
-            message: "Failed to generate interview report.",
-            error: error.message
-        })
-    }
 }
 
 /**

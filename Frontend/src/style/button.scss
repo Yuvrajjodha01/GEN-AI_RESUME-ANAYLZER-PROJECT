@@ -1,4 +1,5 @@
 .button{
+
     border: none;
     outline: none;
     padding-inline: 1.5rem;
@@ -10,7 +11,7 @@
 
     &.primary-button{
         background-color: #e1034d;
-        color: white;      
+        color: white;
     }
 
     &:active{
